@@ -20,10 +20,10 @@
       <ul>
         {% for value, label in options %}
           <li>
-            <a href="{% querystring seats=value seat=None booked=None %}"{% if option == value %} class="active"{% endif %}>{{ label }}</a>
+            <a href="{% querystring seats=value seat=None booked=None canceled=None %}"{% if option == value %} class="active"{% endif %}>{{ label }}</a>
           </li>
         {% endfor %}
-        {% if option %}<li><a href="{% querystring seats=None seat=None booked=None %}" class="clear">Show all</a></li>{% endif %}
+        {% if option %}<li><a href="{% querystring seats=None seat=None booked=None canceled=None %}" class="clear">Show all</a></li>{% endif %}
       </ul>
     </details>
   </header>
@@ -56,9 +56,9 @@
   <footer class="tabbar"></footer>
 
   {% if sheet %}
-    <a class="scrim" href="{% querystring seat=None booked=None %}" aria-label="Close"></a>
+    <a class="scrim" href="{% querystring seat=None booked=None canceled=None %}" aria-label="Close"></a>
     <section class="sheet sheet-{{ sheet }}" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
-      <a class="handle" href="{% querystring seat=None booked=None %}" aria-label="Close"></a>
+      <a class="handle" href="{% querystring seat=None booked=None canceled=None %}" aria-label="Close"></a>
 
       {% if sheet == "offer" %}
         <div class="sheet-seat">
@@ -80,6 +80,26 @@
         <img class="mascot" src="{% static 'core/assets/booking-confirmed.png' %}" alt="">
         <h2 id="sheet-title">Your seat has been booked!</h2>
         <p class="note">you have {{ minutes_left }} minute{{ minutes_left|pluralize }} until your booking ends</p>
+
+      {% elif sheet == "cancel" %}
+        <div class="sheet-seat">
+          <h2 id="sheet-title">Seat<br>{{ selected.number }}</h2>
+          <p>Booked</p>
+        </div>
+        <div class="sheet-actions">
+          <p>want to cancel booking?</p>
+          <form method="post" action="{% url 'core:cancel_booking' selected.pk %}">
+            {% csrf_token %}
+            <input type="hidden" name="seats" value="{{ option }}">
+            <button type="submit" class="btn danger">Yes</button>
+          </form>
+          <a class="btn no" href="{% querystring seat=None %}">No</a>
+        </div>
+
+      {% elif sheet == "canceled" %}
+        <img class="mascot" src="{% static 'core/assets/booking-canceled.png' %}" alt="">
+        <h2 id="sheet-title">Your booking has been canceled</h2>
+        <p class="note">bye-bye!</p>
 
       {% elif sheet == "taken" %}
         <div class="sheet-seat">

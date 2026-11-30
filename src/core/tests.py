@@ -9,6 +9,10 @@ from .models import Seat, Table
 HOME = reverse("core:floor_plan")
 
 
+def cancel_url(seat):
+    return reverse("core:cancel_booking", args=[seat.pk])
+
+
 def book_url(seat):
     return reverse("core:book_seat", args=[seat.pk])
 
@@ -53,11 +57,38 @@ class BookingTests(TestCase):
         self.assertEqual(resp.context["available"], 11)  # 12 five-seat-table seats, minus ours
         self.assertContains(resp, "Your seat has been booked!")
 
-    def test_reselecting_own_seat_shows_tag_not_sheet(self):
+    def test_selecting_own_seat_offers_cancel(self):
         self.client.post(book_url(self.seat))
         resp = self.client.get(HOME, {"seat": self.seat.pk})
-        self.assertIsNone(resp.context["sheet"])
+        self.assertEqual(resp.context["sheet"], "cancel")
         self.assertContains(resp, "your seat")
+        self.assertContains(resp, "want to cancel booking?")
+
+    def test_cancel_booking(self):
+        self.client.post(book_url(self.seat))
+        resp = self.client.post(cancel_url(self.seat), {"seats": "4"})
+        self.assertRedirects(resp, f"/?seat={self.seat.pk}&seats=4&canceled=1",
+                             fetch_redirect_response=False)
+        self.seat.refresh_from_db()
+        self.assertFalse(self.seat.is_booked())
+
+        resp = self.client.get(resp.url)
+        self.assertEqual(resp.context["sheet"], "canceled")
+        self.assertContains(resp, "Your booking has been canceled")
+        # Tapping another seat afterwards must not carry the flag along.
+        self.assertContains(resp, f'href="?seat={self.other.pk}&amp;seats=4"')
+
+    def test_cannot_cancel_someone_elses_booking(self):
+        self.client.post(book_url(self.seat))
+        rival = self.client_class()
+        resp = rival.post(cancel_url(self.seat))
+        self.assertNotIn("canceled=1", resp.url)
+        self.seat.refresh_from_db()
+        self.assertTrue(self.seat.is_booked())
+
+    def test_cancel_without_session_is_noop(self):
+        resp = self.client.post(cancel_url(self.seat))
+        self.assertNotIn("canceled=1", resp.url)
 
     def test_booking_another_seat_releases_previous(self):
         self.client.post(book_url(self.seat))

@@ -249,7 +249,7 @@ body {
 }
 .sheet h2, .sheet p { margin: 0; }
 
-.sheet-offer, .sheet-taken { display: flex; align-items: center; gap: 24px; }
+.sheet-offer, .sheet-taken, .sheet-cancel { display: flex; align-items: center; gap: 24px; }
 .sheet-seat { flex: 1; text-align: center; }
 .sheet-seat h2 { font-size: 36px; font-weight: 800; line-height: 1.25; }
 .sheet-seat p { margin-top: 20px; font-size: 18px; font-weight: 800; }
@@ -271,9 +271,10 @@ body {
   cursor: pointer;
 }
 .btn.yes { background: var(--blue); color: #fff; }
+.btn.danger { background: var(--red); color: #fff; }
 .btn.no { background: var(--block); color: var(--blue); }
 
-.sheet-booked { text-align: center; }
+.sheet-booked, .sheet-canceled { text-align: center; }
 .mascot { width: 140px; height: 140px; object-fit: contain; }
-.sheet-booked h2 { margin-top: 8px; font-size: 19px; font-weight: 800; }
-.sheet-booked .note { margin: 8px auto 0; max-width: 200px; font-size: 12px; font-weight: 700; }
+.sheet-booked h2, .sheet-canceled h2 { margin-top: 8px; font-size: 19px; font-weight: 800; }
+.sheet-booked .note, .sheet-canceled .note { margin: 8px auto 0; max-width: 200px; font-size: 12px; font-weight: 700; }

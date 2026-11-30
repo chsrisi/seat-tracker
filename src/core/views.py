@@ -44,9 +44,11 @@ def floor_plan(request):
     sheet = None
     if selected:
         if selected.mine:
-            sheet = "booked" if "booked" in request.GET else None
+            sheet = "booked" if "booked" in request.GET else "cancel"
+        elif selected.taken:
+            sheet = "taken"
         else:
-            sheet = "taken" if selected.taken else "offer"
+            sheet = "canceled" if "canceled" in request.GET else "offer"
 
     minutes_left = None
     if my_seat:
@@ -87,9 +89,24 @@ def book_seat(request, pk):
                 booked_by="", booked_until=None
             )
 
+    return _back_to_seat(request, seat, booked=got_it)
+
+
+@require_POST
+def cancel_booking(request, pk):
+    seat = get_object_or_404(Seat, pk=pk)
+    me = request.session.session_key
+    canceled = me is not None and (
+        Seat.objects.filter(pk=seat.pk, booked_by=me, booked_until__gt=timezone.now())
+        .update(booked_by="", booked_until=None)
+    )
+    return _back_to_seat(request, seat, canceled=canceled)
+
+
+def _back_to_seat(request, seat, **flags):
+    """Redirect to the floor plan with `seat` selected, keeping the filter."""
     params = {"seat": seat.pk}
     if option := _clean_option(request.POST.get("seats", "")):
         params["seats"] = option
-    if got_it:
-        params["booked"] = 1
+    params.update({flag: 1 for flag, on in flags.items() if on})
     return redirect(f"{reverse('core:floor_plan')}?{urlencode(params)}")

@@ -1,4 +1,4 @@
-{% load static %}<a href="{% querystring seat=seat.pk booked=None %}"
+{% load static %}<a href="{% querystring seat=seat.pk booked=None canceled=None %}"
    class="seat{% if horizontal %} horizontal{% endif %}{% if not seat.matches %} dim{% endif %}{% if seat.taken %} taken{% endif %}{% if seat.mine %} mine{% endif %}{% if seat.selected %} selected{% endif %}"
    style="grid-row: {{ seat.row }}; grid-column: {{ seat.col }}"
    aria-label="{{ seat }}, {% if seat.mine %}your seat{% elif seat.taken %}taken{% else %}free{% endif %}"
