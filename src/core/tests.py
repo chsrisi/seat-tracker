@@ -9,6 +9,10 @@ from .models import Seat, Table
 HOME = reverse("core:floor_plan")
 
 
+def extend_url(seat):
+    return reverse("core:extend_booking", args=[seat.pk])
+
+
 def cancel_url(seat):
     return reverse("core:cancel_booking", args=[seat.pk])
 
@@ -120,3 +124,85 @@ class BookingTests(TestCase):
 
     def test_book_requires_post(self):
         self.assertEqual(self.client.get(book_url(self.seat)).status_code, 405)
+
+
+class ExtendTests(TestCase):
+    def setUp(self):
+        self.seat = Seat.objects.first()
+        self.client.post(book_url(self.seat))
+
+    def expire_in(self, **delta):
+        Seat.objects.filter(pk=self.seat.pk).update(booked_until=timezone.now() + timedelta(**delta))
+
+    def test_no_prompt_with_plenty_of_time(self):
+        resp = self.client.get(HOME)
+        self.assertIsNone(resp.context["sheet"])
+        # Reload scheduled for when the prompt is due (~8 min).
+        self.assertAlmostEqual(resp.context["reload_in_ms"], 8 * 60_000, delta=5_000)
+
+    def test_prompt_near_expiry(self):
+        self.expire_in(seconds=90)
+        resp = self.client.get(HOME)
+        self.assertEqual(resp.context["sheet"], "expiring")
+        self.assertContains(resp, "your booking ends in 2 minutes")
+        self.assertContains(resp, "want to extend?")
+
+    def test_prompt_does_not_override_other_sheets(self):
+        self.expire_in(seconds=90)
+        other = Seat.objects.exclude(pk=self.seat.pk).first()
+        self.assertEqual(self.client.get(HOME, {"seat": other.pk}).context["sheet"], "offer")
+
+    def test_extend(self):
+        self.expire_in(seconds=90)
+        resp = self.client.post(extend_url(self.seat), {"seats": "4"})
+        self.assertRedirects(resp, f"/?seat={self.seat.pk}&extended=1&seats=4",
+                             fetch_redirect_response=False)
+        resp = self.client.get(resp.url)
+        self.assertEqual(resp.context["sheet"], "extended")
+        self.assertEqual(resp.context["minutes_left"], 10)
+        self.assertContains(resp, "Your booking has been extended!")
+
+    def test_decline_hides_prompt_until_booking_changes(self):
+        self.expire_in(seconds=90)
+        resp = self.client.post(extend_url(self.seat), {"decline": "1"})
+        self.assertRedirects(resp, "/", fetch_redirect_response=False)
+        self.assertIsNone(self.client.get(HOME).context["sheet"])
+        self.seat.refresh_from_db()
+        self.assertTrue(self.seat.is_booked())  # declining doesn't cancel
+
+    def test_cannot_extend_someone_elses_booking(self):
+        self.expire_in(seconds=90)
+        rival = self.client_class()
+        resp = rival.post(extend_url(self.seat))
+        self.assertNotIn("extended=1", resp.url)
+        self.seat.refresh_from_db()
+        self.assertLess(self.seat.booked_until, timezone.now() + timedelta(minutes=2))
+
+
+class SessionEndedTests(TestCase):
+    def setUp(self):
+        self.seat = Seat.objects.first()
+        self.client.post(book_url(self.seat))
+        Seat.objects.filter(pk=self.seat.pk).update(booked_until=timezone.now() - timedelta(seconds=1))
+
+    def test_ended_sheet_shown_once(self):
+        resp = self.client.get(HOME)
+        self.assertEqual(resp.context["sheet"], "ended")
+        self.assertEqual(resp.context["selected"].pk, self.seat.pk)
+        self.assertEqual(resp.context["available"], 57)
+        self.assertContains(resp, "Your booking session has ended")
+
+        self.assertIsNone(self.client.get(HOME).context["sheet"])
+
+    def test_ended_waits_for_other_sheet(self):
+        other = Seat.objects.exclude(pk=self.seat.pk).first()
+        self.assertEqual(self.client.get(HOME, {"seat": other.pk}).context["sheet"], "offer")
+        self.assertEqual(self.client.get(HOME).context["sheet"], "ended")
+
+    def test_not_shown_to_others(self):
+        self.assertIsNone(self.client_class().get(HOME).context["sheet"])
+
+    def test_not_shown_after_rebooking_elsewhere(self):
+        other = Seat.objects.exclude(pk=self.seat.pk).first()
+        self.client.post(book_url(other))
+        self.assertIsNone(self.client.get(HOME).context["sheet"])

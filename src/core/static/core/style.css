@@ -274,7 +274,11 @@ body {
 .btn.danger { background: var(--red); color: #fff; }
 .btn.no { background: var(--block); color: var(--blue); }
 
-.sheet-booked, .sheet-canceled { text-align: center; }
+.sheet-booked, .sheet-canceled, .sheet-ended, .sheet-extended, .sheet-expiring { text-align: center; }
 .mascot { width: 140px; height: 140px; object-fit: contain; }
-.sheet-booked h2, .sheet-canceled h2 { margin-top: 8px; font-size: 19px; font-weight: 800; }
-.sheet-booked .note, .sheet-canceled .note { margin: 8px auto 0; max-width: 200px; font-size: 12px; font-weight: 700; }
+.sheet-booked h2, .sheet-canceled h2, .sheet-ended h2, .sheet-extended h2, .sheet-expiring h2 { margin-top: 8px; font-size: 19px; font-weight: 800; }
+.sheet-booked .note, .sheet-canceled .note, .sheet-ended .note, .sheet-extended .note { margin: 8px auto 0; max-width: 200px; font-size: 12px; font-weight: 700; }
+.sheet-expiring .lead { margin-top: 8px; font-size: 13px; font-weight: 700; }
+.sheet-expiring h2 { margin-top: 2px; }
+.sheet-row { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 16px; }
+.sheet-row form { margin: 0; }
