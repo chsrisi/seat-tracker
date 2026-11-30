@@ -1,0 +1,6 @@
+<button type="submit"
+        formaction="{% url 'core:toggle_seat' seat.pk %}"
+        class="seat{% if horizontal %} horizontal{% endif %}{% if not seat.matches %} dim{% endif %}{% if seat.is_occupied %} taken{% endif %}"
+        style="grid-row: {{ seat.row }}; grid-column: {{ seat.col }}"
+        title="{{ seat.table.name }} — {% if seat.is_occupied %}taken{% else %}free{% endif %}"
+        aria-label="{{ seat }} in {{ seat.table.name }}, {% if seat.is_occupied %}taken{% else %}free{% endif %}"></button>

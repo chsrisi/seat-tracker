@@ -1,0 +1,61 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Seat Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'core/style.css' %}">
+</head>
+<body>
+<main class="screen" id="screen">
+
+  <header class="banner">
+    <span class="count">{{ available }}</span>
+    <span class="label">Seats<br>Available</span>
+
+    <details class="options">
+      <summary>Seat Options</summary>
+      <ul>
+        {% for value, label in options %}
+          <li>
+            <a href="?seats={{ value }}"{% if option == value %} class="active"{% endif %}>{{ label }}</a>
+          </li>
+        {% endfor %}
+        {% if option %}<li><a href="?" class="clear">Show all</a></li>{% endif %}
+      </ul>
+    </details>
+  </header>
+
+  <form method="post" class="floor" id="floor">
+    {% csrf_token %}
+    <input type="hidden" name="seats" value="{{ option }}">
+
+    <div class="room">
+      <div class="counter" aria-hidden="true"></div>
+      {% for seat in main_seats %}
+        {% include "core/_seat.html" %}
+      {% endfor %}
+    </div>
+
+    <div class="divider" aria-hidden="true"></div>
+
+    <div class="big-table">
+      {% for seat in big_seats %}
+        {% include "core/_seat.html" with horizontal=True %}
+      {% endfor %}
+    </div>
+  </form>
+
+  <button type="button" class="zoom" aria-label="Zoom" aria-pressed="false"
+          onclick="this.setAttribute('aria-pressed', document.getElementById('screen').classList.toggle('zoomed'))">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+      <circle cx="10" cy="10" r="6.5"/><path d="M15 15l5 5M10 7v6M7 10h6"/>
+    </svg>
+  </button>
+
+  <footer class="tabbar"></footer>
+</main>
+</body>
+</html>

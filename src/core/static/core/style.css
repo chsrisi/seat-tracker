@@ -1,0 +1,188 @@
+:root {
+  --blue: #2c55b4;
+  --blue-soft: #a9b8e3;
+  --dim: #c8c6d8;
+  --block: #d6d8e8;
+  --paper: #f4f4f6;
+  --grid: #e3e3e8;
+  --text-on-blue: #fff;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: #333;
+  font-family: Inter, system-ui, sans-serif;
+  display: flex;
+  justify-content: center;
+}
+
+.screen {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  min-height: 100vh;
+  padding: 24px 16px 72px;
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 10px 10px;
+  overflow: hidden;
+}
+
+/* ---- Header ---- */
+.banner {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 20px;
+  border-radius: 18px;
+  background: var(--blue);
+  color: var(--text-on-blue);
+  box-shadow: 0 4px 10px rgb(0 0 0 / .15);
+}
+.count { font-size: 34px; font-weight: 800; min-width: 1.6em; }
+.label { font-size: 18px; font-weight: 800; line-height: 1.1; }
+
+.options { margin-left: auto; position: relative; }
+.options summary {
+  list-style: none;
+  cursor: pointer;
+  background: #fff;
+  color: var(--blue);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 8px;
+  border-radius: 4px;
+}
+.options summary::-webkit-details-marker { display: none; }
+.options summary::before { content: "⌄ "; }
+.options[open] summary::before { content: "⌃ "; }
+.options[open] summary { border-radius: 4px 4px 0 0; }
+.options ul {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: #fff;
+  border-radius: 0 0 4px 4px;
+  box-shadow: 0 4px 10px rgb(0 0 0 / .15);
+}
+.options a {
+  display: block;
+  padding: 10px 8px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--blue);
+  text-decoration: none;
+}
+.options a.active { background: var(--blue-soft); }
+.options a.clear { color: #777; font-weight: 500; }
+
+/* ---- Floor plan ---- */
+.floor { margin-top: 20px; transition: transform .2s; transform-origin: top center; }
+.zoomed .floor { transform: scale(1.35); }
+
+.room {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  grid-template-rows: repeat(12, 34px);
+  row-gap: 6px;
+  justify-items: center;
+  align-items: center;
+}
+.counter {
+  grid-row: 1 / 7;
+  grid-column: 1 / 3;
+  align-self: stretch;
+  justify-self: stretch;
+  margin-right: 12px;
+  border-radius: 8px;
+  background: var(--block);
+}
+
+.divider {
+  height: 40px;
+  margin: 20px -16px;
+  background:
+    linear-gradient(var(--blue-soft) 1px, transparent 1px) 0 10px / 100% 10px,
+    var(--block);
+}
+
+.big-table {
+  display: grid;
+  grid-template-columns: repeat(2, 60px);
+  grid-template-rows: repeat(2, 40px);
+  justify-content: center;
+  justify-items: center;
+  gap: 0 8px;
+  /* big-table seats are stored at rows 14-15; rebase them onto this grid */
+}
+.big-table .seat { grid-row: auto !important; grid-column: auto !important; }
+
+/* ---- Seat icon: rounded cushion with an armrest either side ---- */
+.seat {
+  --c: var(--blue);
+  position: relative;
+  width: 22px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: var(--c);
+  cursor: pointer;
+  box-shadow: 0 2px 3px rgb(0 0 0 / .2);
+}
+.seat::before,
+.seat::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  width: 4px;
+  height: 18px;
+  border-radius: 2px;
+  background: var(--c);
+}
+.seat::before { left: -7px; }
+.seat::after { right: -7px; }
+
+.seat.horizontal { width: 36px; height: 12px; }
+.seat.horizontal::before,
+.seat.horizontal::after { left: 2px; right: auto; width: 32px; height: 3px; }
+.seat.horizontal::before { top: -6px; }
+.seat.horizontal::after { top: auto; bottom: -6px; }
+
+.seat.dim { --c: var(--dim); box-shadow: none; }
+.seat.taken { --c: transparent; outline: 2px dashed var(--dim); outline-offset: -2px; box-shadow: none; }
+.seat.taken::before, .seat.taken::after { background: var(--dim); }
+.seat:focus-visible { outline: 2px solid #000; outline-offset: 3px; }
+
+/* ---- Chrome ---- */
+.zoom {
+  position: absolute;
+  right: 20px;
+  bottom: 80px;
+  padding: 4px;
+  border: 0;
+  background: none;
+  color: var(--blue);
+  cursor: pointer;
+}
+.tabbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 56px;
+  border-radius: 18px 18px 0 0;
+  background: var(--blue);
+}
