@@ -11,3 +11,6 @@ wheels/
 
 # Databases
 *.sqlite*
+
+# Playwright screenshots
+shots/

@@ -13,3 +13,8 @@ dependencies = [
 
 [project.scripts]
 seat-tracker = "seat_tracker:main"
+
+[dependency-groups]
+dev = [
+    "playwright>=1.65.2",
+]
