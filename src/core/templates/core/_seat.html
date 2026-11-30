@@ -1,5 +1,6 @@
 {% load static %}<a href="{% querystring seat=seat.pk booked=None canceled=None extended=None %}"
    class="seat{% if horizontal %} horizontal{% endif %}{% if not seat.matches %} dim{% endif %}{% if seat.taken %} taken{% endif %}{% if seat.mine %} mine{% endif %}{% if seat.selected %} selected{% endif %}"
+   data-id="{{ seat.pk }}" data-state="{{ seat.state }}" data-name="{{ seat }}"
    style="grid-row: {{ seat.row }}; grid-column: {{ seat.col }}"
    aria-label="{{ seat }}, {% if seat.mine %}your seat{% elif seat.taken %}taken{% else %}free{% endif %}"
    {% if seat.selected %}aria-current="true"{% endif %}>

@@ -9,8 +9,11 @@ import os
 from pathlib import Path
 from unittest import skipUnless
 
-from django.contrib.staticfiles.testing import StaticLiveServerTestCase
+from channels.testing import ChannelsLiveServerTestCase
 from django.test import tag
+
+from .layout import seed
+from .models import Seat, Table
 
 try:
     from playwright.sync_api import sync_playwright
@@ -31,7 +34,7 @@ SHOTS = os.environ.get("SCREENSHOTS")
 
 @tag("browser")
 @skipUnless(sync_playwright, "playwright not installed")
-class PhoneLayoutTests(StaticLiveServerTestCase):
+class PhoneLayoutTests(ChannelsLiveServerTestCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
@@ -43,6 +46,11 @@ class PhoneLayoutTests(StaticLiveServerTestCase):
         cls.browser.close()
         cls.pw.stop()
         super().tearDownClass()
+
+    def setUp(self):
+        # Live-server tests flush the DB between tests, taking the seeded layout with it.
+        if not Seat.objects.exists():
+            seed(Table, Seat)
 
     def shot(self, page, name):
         if SHOTS:
@@ -109,3 +117,32 @@ class PhoneLayoutTests(StaticLiveServerTestCase):
                 page.get_by_role("button", name="Yes").click()
                 page.wait_for_selector(".sheet-canceled")
                 self.shot(page, f"{name}-6-canceled")
+
+    def test_other_browsers_see_bookings_live(self):
+        viewport = PHONES["iphone-14"]
+        alice = self.browser.new_context(viewport=viewport)
+        bob = self.browser.new_context(viewport=viewport)
+        self.addCleanup(alice.close)
+        self.addCleanup(bob.close)
+        a, b = alice.new_page(), bob.new_page()
+        b.goto(self.live_server_url)
+        b.wait_for_selector("body[data-live=on]")
+        before = int(b.locator(".count").inner_text())
+
+        a.goto(self.live_server_url)
+        a.locator(".room .seat").nth(30).click()
+        a.get_by_role("button", name="Yes").click()
+        a.wait_for_selector(".sheet-booked")
+
+        # Bob never touches his page: the websocket push must update it.
+        seat_id = a.locator(".seat.mine").get_attribute("data-id")
+        b.wait_for_selector(f'.seat[data-id="{seat_id}"].taken', timeout=8000)
+        self.assertEqual(int(b.locator(".count").inner_text()), before - 1)
+
+        # And back when Alice cancels.
+        a.locator("a.scrim").click()
+        a.get_by_role("link", name="Cancel Booking").click()
+        a.get_by_role("button", name="Yes").click()
+        b.wait_for_selector(f'.seat[data-id="{seat_id}"]:not(.taken)', timeout=8000)
+        self.assertEqual(int(b.locator(".count").inner_text()), before)
+        self.shot(b, "live-update-bob")

@@ -41,3 +41,12 @@ class Seat(models.Model):
 
     def is_booked(self, now=None):
         return self.booked_until is not None and self.booked_until > (now or timezone.now())
+
+    def state_for(self, session_key, now=None):
+        """"mine", "taken" or "free", as seen by the holder of `session_key`."""
+        booked = self.is_booked(now)
+        if booked and session_key and self.booked_by == session_key:
+            return "mine"
+        if self.is_occupied or booked:
+            return "taken"
+        return "free"

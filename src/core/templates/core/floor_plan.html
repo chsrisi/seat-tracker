@@ -177,6 +177,52 @@
     })();
   </script>
 {% endif %}
+<script>
+  // Live seats over a websocket: the server pushes {"seats": {id: state}} on
+  // connect and after every change; we patch seats + count in place.
+  (() => {
+    const wsUrl = `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws/seats/`;
+    const cleanUrl = "{% querystring seat=None booked=None canceled=None extended=None %}";
+    const seats = new Map([...document.querySelectorAll(".seat[data-id]")].map(el => [el.dataset.id, el]));
+    const count = document.querySelector(".banner:not(.booking) .count");
+    const selectedId = document.querySelector(".seat.selected")?.dataset.id;
+    const sheetOpen = !!document.querySelector(".sheet");
+    const labels = {free: "free", taken: "taken", mine: "your seat"};
+
+    function apply(states) {
+      for (const [id, state] of Object.entries(states)) {
+        const el = seats.get(id);
+        if (!el || el.dataset.state === state) continue;
+        // Our own booking changed (other tab, expiry): re-render cleanly.
+        if (state === "mine" || el.dataset.state === "mine") return location.assign(cleanUrl);
+        // The seat in the open sheet changed: re-render so the sheet is right.
+        if (sheetOpen && id === selectedId) return location.reload();
+        el.dataset.state = state;
+        el.classList.toggle("taken", state === "taken");
+        el.setAttribute("aria-label", `${el.dataset.name}, ${labels[state]}`);
+      }
+      if (count) {
+        count.textContent = [...seats.values()]
+          .filter(el => !el.classList.contains("dim") && el.dataset.state === "free").length;
+      }
+    }
+
+    let retry = 1000;
+    function connect() {
+      const ws = new WebSocket(wsUrl);
+      ws.onopen = () => { retry = 1000; document.body.dataset.live = "on"; };
+      ws.onmessage = e => apply(JSON.parse(e.data).seats);
+      ws.onclose = () => {
+        // Server restart / network blip: back off and reconnect; the server
+        // sends a full snapshot on connect, so nothing is missed.
+        document.body.dataset.live = "off";
+        setTimeout(connect, retry);
+        retry = Math.min(retry * 2, 30000);
+      };
+    }
+    connect();
+  })();
+</script>
 {% if reload_in_ms %}
   {# Refresh when the extend prompt is due or the booking runs out. #}
   <script>setTimeout(() => location.assign("{% querystring seat=None booked=None canceled=None extended=None %}"), {{ reload_in_ms }});</script>

@@ -10,6 +10,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .models import Seat, Table
+from .realtime import notify_seats_changed
 
 BOOKING_LENGTH = timedelta(minutes=10)
 # Ask to extend once the booking has this little time left.
@@ -31,10 +32,10 @@ def floor_plan(request):
     seats = list(Seat.objects.select_related("table"))
     selected = my_seat = ended_seat = None
     for seat in seats:
-        booked = seat.is_booked(now)
+        seat.state = seat.state_for(me, now)
         seat.matches = not option or seat.table.kind == option
-        seat.mine = booked and me is not None and seat.booked_by == me
-        seat.taken = seat.is_occupied or (booked and not seat.mine)
+        seat.mine = seat.state == "mine"
+        seat.taken = seat.state == "taken"
         seat.selected = str(seat.pk) == selected_id
         if seat.selected:
             selected = seat
@@ -124,6 +125,7 @@ def book_seat(request, pk):
             Seat.objects.filter(booked_by=me).exclude(pk=seat.pk).update(
                 booked_by="", booked_until=None
             )
+            notify_seats_changed()
 
     return _back_to_seat(request, seat, booked=got_it)
 
@@ -136,6 +138,8 @@ def cancel_booking(request, pk):
         Seat.objects.filter(pk=seat.pk, booked_by=me, booked_until__gt=timezone.now())
         .update(booked_by="", booked_until=None)
     )
+    if canceled:
+        notify_seats_changed()
     return _back_to_seat(request, seat, canceled=canceled)
 
 
@@ -152,6 +156,8 @@ def extend_booking(request, pk):
         return _to_floor_plan(request)
 
     extended = mine.update(booked_until=now + BOOKING_LENGTH)
+    if extended:
+        notify_seats_changed()  # other viewers' expiry timers need the new end time
     return _back_to_seat(request, seat, extended=extended)
 
 

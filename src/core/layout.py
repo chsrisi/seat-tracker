@@ -19,14 +19,20 @@ BIG_TABLE_COLS = (1, 2)
 
 
 def seed(Table, Seat):
-    """Create the default layout. Takes model classes so migrations can use it."""
+    """Create the default layout. Takes model classes so migrations can use it.
+
+    Seats are numbered 1.. in (row, col) order when the model has a `number`
+    field (migration 0002 runs before that field exists; 0003 numbers them).
+    """
+    seats = []
     for name, kind, row, first, last in MAIN_FLOOR:
         table = Table.objects.create(name=name, kind=kind)
-        Seat.objects.bulk_create(
-            Seat(table=table, row=row, col=c) for c in range(first, last + 1)
-        )
+        seats += [Seat(table=table, row=row, col=c) for c in range(first, last + 1)]
 
     big = Table.objects.create(name="Big Table", kind="big")
-    Seat.objects.bulk_create(
-        Seat(table=big, row=r, col=c) for r in BIG_TABLE_ROWS for c in BIG_TABLE_COLS
-    )
+    seats += [Seat(table=big, row=r, col=c) for r in BIG_TABLE_ROWS for c in BIG_TABLE_COLS]
+
+    if any(f.name == "number" for f in Seat._meta.get_fields()):
+        for n, seat in enumerate(sorted(seats, key=lambda s: (s.row, s.col)), start=1):
+            seat.number = n
+    Seat.objects.bulk_create(seats)
