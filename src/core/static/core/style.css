@@ -51,6 +51,35 @@ body {
 .label { font-size: 18px; font-weight: 800; line-height: 1.1; }
 
 .options { margin-left: auto; position: relative; }
+
+/* Booking mode: countdown + cancel shortcut instead of the seat count */
+.banner.booking { gap: 12px; padding-inline: 16px; }
+.timer {
+  flex-shrink: 0;
+  min-width: 0;
+  font-size: 26px;
+  font-variant-numeric: tabular-nums;
+}
+.banner.booking .label {
+  min-width: 0;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.timer.low { color: #ffd2d1; }
+.cancel-shortcut {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 6px 10px;
+  border-radius: 4px;
+  background: var(--red);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
 .options summary {
   list-style: none;
   cursor: pointer;

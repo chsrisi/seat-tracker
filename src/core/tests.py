@@ -206,3 +206,28 @@ class SessionEndedTests(TestCase):
         other = Seat.objects.exclude(pk=self.seat.pk).first()
         self.client.post(book_url(other))
         self.assertIsNone(self.client.get(HOME).context["sheet"])
+
+
+class BookingBannerTests(TestCase):
+    def test_banner_shows_seat_count_without_booking(self):
+        resp = self.client.get(HOME)
+        self.assertContains(resp, "Seat Options")
+        self.assertNotContains(resp, "Cancel Booking")
+
+    def test_banner_shows_timer_and_cancel_shortcut_with_booking(self):
+        seat = Seat.objects.first()
+        self.client.post(book_url(seat))
+        Seat.objects.filter(pk=seat.pk).update(
+            booked_until=timezone.now() + timedelta(minutes=7, seconds=5, milliseconds=500)
+        )
+        resp = self.client.get(HOME, {"seats": "4"})
+        self.assertNotContains(resp, "Seat Options")
+        self.assertContains(resp, "07:05")
+        self.assertContains(resp, f"{seat}<br>Time Left")
+        self.assertContains(resp, f'class="cancel-shortcut" href="?seats=4&amp;seat={seat.pk}"')
+
+    def test_mmss(self):
+        from .templatetags.core_extras import mmss
+        self.assertEqual(mmss(600), "10:00")
+        self.assertEqual(mmss(65), "01:05")
+        self.assertEqual(mmss(None), "00:00")

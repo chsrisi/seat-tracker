@@ -61,9 +61,10 @@ def floor_plan(request):
         else:
             sheet = "canceled" if "canceled" in request.GET else "offer"
 
-    minutes_left = reload_in = None
+    minutes_left = seconds_left = reload_in = None
     if my_seat:
         time_left = my_seat.booked_until - now
+        seconds_left = max(0, int(time_left.total_seconds()))
         minutes_left = math.ceil(time_left.total_seconds() / 60)
         declined = request.session.get(EXTEND_DECLINED) == my_seat.booked_until.isoformat()
         if time_left <= EXTEND_PROMPT_AT and not declined:
@@ -95,6 +96,7 @@ def floor_plan(request):
         "selected": selected,
         "my_seat": my_seat,
         "minutes_left": minutes_left,
+        "seconds_left": seconds_left,
         "sheet": sheet,
         # The page reloads itself when the extend prompt is due / booking expires.
         "reload_in_ms": int(reload_in.total_seconds() * 1000) + 500 if reload_in else None,

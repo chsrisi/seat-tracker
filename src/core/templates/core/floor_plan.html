@@ -1,4 +1,4 @@
-{% load static %}<!doctype html>
+{% load static core_extras %}<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -11,6 +11,14 @@
 <body>
 <main class="screen" id="screen">
 
+  {% if my_seat %}
+  <header class="banner booking">
+    <span class="count timer" id="timer" data-seconds="{{ seconds_left }}"
+          role="timer" aria-label="Time left on your booking">{{ seconds_left|mmss }}</span>
+    <span class="label">{{ my_seat }}<br>Time Left</span>
+    <a class="cancel-shortcut" href="{% querystring seat=my_seat.pk booked=None canceled=None extended=None %}">Cancel Booking</a>
+  </header>
+  {% else %}
   <header class="banner">
     <span class="count">{{ available }}</span>
     <span class="label">Seats<br>Available</span>
@@ -27,6 +35,7 @@
       </ul>
     </details>
   </header>
+  {% endif %}
 
   <div class="floor" id="floor">
 
@@ -151,6 +160,23 @@
     </section>
   {% endif %}
 </main>
+{% if my_seat %}
+  <script>
+    // Live countdown; counts from the server's figure so device clock skew doesn't matter.
+    (() => {
+      const el = document.getElementById("timer");
+      const end = performance.now() + el.dataset.seconds * 1000;
+      const pad = n => String(n).padStart(2, "0");
+      const tick = () => {
+        const s = Math.max(0, Math.ceil((end - performance.now()) / 1000));
+        el.textContent = `${pad(Math.floor(s / 60))}:${pad(s % 60)}`;
+        el.classList.toggle("low", s <= 120);
+      };
+      tick();
+      setInterval(tick, 1000);
+    })();
+  </script>
+{% endif %}
 {% if reload_in_ms %}
   {# Refresh when the extend prompt is due or the booking runs out. #}
   <script>setTimeout(() => location.assign("{% querystring seat=None booked=None canceled=None extended=None %}"), {{ reload_in_ms }});</script>
