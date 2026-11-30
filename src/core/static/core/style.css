@@ -6,6 +6,7 @@
   --paper: #f4f4f6;
   --grid: #e3e3e8;
   --text-on-blue: #fff;
+  --red: #e8332f;
 }
 
 * { box-sizing: border-box; }
@@ -132,6 +133,7 @@ body {
 /* ---- Seat icon: rounded cushion with an armrest either side ---- */
 .seat {
   --c: var(--blue);
+  display: block;
   position: relative;
   width: 22px;
   height: 24px;
@@ -164,6 +166,32 @@ body {
 .seat.dim { --c: var(--dim); box-shadow: none; }
 .seat.taken { --c: transparent; outline: 2px dashed var(--dim); outline-offset: -2px; box-shadow: none; }
 .seat.taken::before, .seat.taken::after { background: var(--dim); }
+.seat.mine { --c: var(--red); display: grid; place-items: center; }
+.seat-face { width: 16px; height: 16px; object-fit: contain; }
+.seat.horizontal .seat-face { width: 10px; height: 10px; }
+
+/* Selection: dashed box over the seat incl. armrests */
+.ring {
+  position: absolute;
+  inset: -6px -11px;
+  border: 1.5px dashed var(--blue);
+  border-radius: 3px;
+  background: rgb(169 184 227 / .45);
+}
+.tag {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 5px;
+  border-radius: 3px;
+  background: var(--blue);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 .seat:focus-visible { outline: 2px solid #000; outline-offset: 3px; }
 
 /* ---- Chrome ---- */
@@ -186,3 +214,66 @@ body {
   border-radius: 18px 18px 0 0;
   background: var(--blue);
 }
+
+/* ---- Booking sheet ---- */
+.scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: rgb(40 40 50 / .35);
+}
+.sheet {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 0;
+  z-index: 6;
+  min-height: 270px;
+  padding: 28px 24px 32px;
+  border: 2px solid var(--blue);
+  border-bottom: 0;
+  border-radius: 14px 14px 0 0;
+  background: #fff;
+  color: var(--blue);
+  animation: rise .2s ease-out;
+}
+@keyframes rise { from { transform: translateY(40px); opacity: 0; } }
+.handle {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  width: 160px;
+  height: 3px;
+  transform: translateX(-50%);
+  background: var(--blue);
+}
+.sheet h2, .sheet p { margin: 0; }
+
+.sheet-offer, .sheet-taken { display: flex; align-items: center; gap: 24px; }
+.sheet-seat { flex: 1; text-align: center; }
+.sheet-seat h2 { font-size: 36px; font-weight: 800; line-height: 1.25; }
+.sheet-seat p { margin-top: 20px; font-size: 18px; font-weight: 800; }
+.sheet-actions { flex: 1; display: grid; gap: 14px; text-align: center; }
+.sheet-actions p { font-size: 15px; font-weight: 800; }
+.sheet-actions form { margin: 0; }
+.sheet-actions small { color: #666; font-size: 11px; }
+.btn {
+  display: block;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-radius: 3px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.btn.yes { background: var(--blue); color: #fff; }
+.btn.no { background: var(--block); color: var(--blue); }
+
+.sheet-booked { text-align: center; }
+.mascot { width: 140px; height: 140px; object-fit: contain; }
+.sheet-booked h2 { margin-top: 8px; font-size: 19px; font-weight: 800; }
+.sheet-booked .note { margin: 8px auto 0; max-width: 200px; font-size: 12px; font-weight: 700; }

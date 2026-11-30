@@ -20,17 +20,15 @@
       <ul>
         {% for value, label in options %}
           <li>
-            <a href="?seats={{ value }}"{% if option == value %} class="active"{% endif %}>{{ label }}</a>
+            <a href="{% querystring seats=value seat=None booked=None %}"{% if option == value %} class="active"{% endif %}>{{ label }}</a>
           </li>
         {% endfor %}
-        {% if option %}<li><a href="?" class="clear">Show all</a></li>{% endif %}
+        {% if option %}<li><a href="{% querystring seats=None seat=None booked=None %}" class="clear">Show all</a></li>{% endif %}
       </ul>
     </details>
   </header>
 
-  <form method="post" class="floor" id="floor">
-    {% csrf_token %}
-    <input type="hidden" name="seats" value="{{ option }}">
+  <div class="floor" id="floor">
 
     <div class="room">
       <div class="counter" aria-hidden="true"></div>
@@ -46,7 +44,7 @@
         {% include "core/_seat.html" with horizontal=True %}
       {% endfor %}
     </div>
-  </form>
+  </div>
 
   <button type="button" class="zoom" aria-label="Zoom" aria-pressed="false"
           onclick="this.setAttribute('aria-pressed', document.getElementById('screen').classList.toggle('zoomed'))">
@@ -56,6 +54,45 @@
   </button>
 
   <footer class="tabbar"></footer>
+
+  {% if sheet %}
+    <a class="scrim" href="{% querystring seat=None booked=None %}" aria-label="Close"></a>
+    <section class="sheet sheet-{{ sheet }}" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+      <a class="handle" href="{% querystring seat=None booked=None %}" aria-label="Close"></a>
+
+      {% if sheet == "offer" %}
+        <div class="sheet-seat">
+          <h2 id="sheet-title">Seat<br>{{ selected.number }}</h2>
+          <p>Available</p>
+        </div>
+        <div class="sheet-actions">
+          <p>want to book?</p>
+          <form method="post" action="{% url 'core:book_seat' selected.pk %}">
+            {% csrf_token %}
+            <input type="hidden" name="seats" value="{{ option }}">
+            <button type="submit" class="btn yes">Yes</button>
+          </form>
+          <a class="btn no" href="{% querystring seat=None %}">No</a>
+          {% if my_seat %}<small>This replaces your booking for {{ my_seat }}.</small>{% endif %}
+        </div>
+
+      {% elif sheet == "booked" %}
+        <img class="mascot" src="{% static 'core/assets/booking-confirmed.png' %}" alt="">
+        <h2 id="sheet-title">Your seat has been booked!</h2>
+        <p class="note">you have {{ minutes_left }} minute{{ minutes_left|pluralize }} until your booking ends</p>
+
+      {% elif sheet == "taken" %}
+        <div class="sheet-seat">
+          <h2 id="sheet-title">Seat<br>{{ selected.number }}</h2>
+          <p>Taken</p>
+        </div>
+        <div class="sheet-actions">
+          <p>pick another seat</p>
+          <a class="btn no" href="{% querystring seat=None %}">Close</a>
+        </div>
+      {% endif %}
+    </section>
+  {% endif %}
 </main>
 </body>
 </html>

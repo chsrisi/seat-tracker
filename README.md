@@ -8,6 +8,6 @@ uv run python manage.py runserver   # http://localhost:8000
 uv run python manage.py test core
 ```
 
-- Click a seat to toggle it free/taken.
+- Tap a seat to book it for 10 minutes (one booking per browser session; booking another seat moves it). Staff mark walk-ins via `is_occupied` in `/admin/`.
 - `?seats=4|5|big` filters the plan; the header count follows the filter.
 - Edit the layout in `src/core/layout.py` (seed) or via `/admin/`.

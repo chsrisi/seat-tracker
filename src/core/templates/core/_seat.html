@@ -1,6 +1,9 @@
-<button type="submit"
-        formaction="{% url 'core:toggle_seat' seat.pk %}"
-        class="seat{% if horizontal %} horizontal{% endif %}{% if not seat.matches %} dim{% endif %}{% if seat.is_occupied %} taken{% endif %}"
-        style="grid-row: {{ seat.row }}; grid-column: {{ seat.col }}"
-        title="{{ seat.table.name }} — {% if seat.is_occupied %}taken{% else %}free{% endif %}"
-        aria-label="{{ seat }} in {{ seat.table.name }}, {% if seat.is_occupied %}taken{% else %}free{% endif %}"></button>
+{% load static %}<a href="{% querystring seat=seat.pk booked=None %}"
+   class="seat{% if horizontal %} horizontal{% endif %}{% if not seat.matches %} dim{% endif %}{% if seat.taken %} taken{% endif %}{% if seat.mine %} mine{% endif %}{% if seat.selected %} selected{% endif %}"
+   style="grid-row: {{ seat.row }}; grid-column: {{ seat.col }}"
+   aria-label="{{ seat }}, {% if seat.mine %}your seat{% elif seat.taken %}taken{% else %}free{% endif %}"
+   {% if seat.selected %}aria-current="true"{% endif %}>
+  {% if seat.mine %}<img class="seat-face" src="{% static 'core/assets/seat-mine.png' %}" alt="">{% endif %}
+  {% if seat.selected %}<span class="ring"></span>{% endif %}
+  {% if seat.selected and seat.mine %}<span class="tag">your seat</span>{% endif %}
+</a>

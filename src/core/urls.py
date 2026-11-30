@@ -6,5 +6,5 @@ app_name = "core"
 
 urlpatterns = [
     path("", views.floor_plan, name="floor_plan"),
-    path("seats/<int:pk>/toggle/", views.toggle_seat, name="toggle_seat"),
+    path("seats/<int:pk>/book/", views.book_seat, name="book_seat"),
 ]
