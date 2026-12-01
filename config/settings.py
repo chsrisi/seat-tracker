@@ -10,8 +10,12 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
+import os
 import sys
 from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
+from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -20,16 +24,53 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE_DIR / 'src'))
 
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
+# ---------------------------------------------------------------------------
+# Configuration: environment variables, optionally from .env (see .env.example).
+# Real environment variables win over .env. Any NAME can instead be given as
+# NAME_FILE=/path, read from that file — this is how docker secrets come in.
+# ---------------------------------------------------------------------------
+load_dotenv(BASE_DIR / '.env')
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-nfi(**9@tazv7-5olpjk6!0dx(s)o%!70ik4!hgz&l28hfjbq_'
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+def env(name, default=None):
+    if path := os.environ.get(f'{name}_FILE'):
+        try:
+            return Path(path).read_text().strip()
+        except OSError as exc:
+            raise ImproperlyConfigured(f'{name}_FILE={path}: {exc.strerror}') from exc
+    return os.environ.get(name, default)
 
-ALLOWED_HOSTS = []
+
+def env_bool(name, default=False):
+    value = env(name)
+    return default if value in (None, '') else value.strip().lower() in ('1', 'true', 'yes', 'on')
+
+
+def env_list(name, default=''):
+    return [item.strip() for item in (env(name) or default).split(',') if item.strip()]
+
+
+# https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
+DEBUG = env_bool('DJANGO_DEBUG')
+
+SECRET_KEY = env('DJANGO_SECRET_KEY')
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured(
+            'Set DJANGO_SECRET_KEY (or DJANGO_SECRET_KEY_FILE), or DJANGO_DEBUG=true for local dev.'
+        )
+    SECRET_KEY = 'django-insecure-dev-only-key'
+
+ALLOWED_HOSTS = env_list('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1' if DEBUG else '')
+# Full origins, e.g. https://seats.example.com — needed for POSTs over HTTPS.
+CSRF_TRUSTED_ORIGINS = env_list('DJANGO_CSRF_TRUSTED_ORIGINS')
+
+# Behind a TLS-terminating proxy (Cloudflare tunnel): trust its X-Forwarded-Proto.
+if env_bool('DJANGO_BEHIND_PROXY'):
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+if not DEBUG:
+    SESSION_COOKIE_SECURE = env_bool('DJANGO_SECURE_COOKIES', True)
+    CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE
 
 
 # Application definition
@@ -48,6 +89,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',  # serves /static/ in production
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -87,14 +129,32 @@ CHANNEL_LAYERS = {
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
-        # File, not in-memory: browser tests run the server in another process.
-        'TEST': {'NAME': BASE_DIR / 'test_db.sqlite3'},
+# PostgreSQL when POSTGRES_HOST is set (docker compose), else SQLite (local dev).
+if POSTGRES_HOST := env('POSTGRES_HOST'):
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'HOST': POSTGRES_HOST,
+            'PORT': env('POSTGRES_PORT', '5432'),
+            'NAME': env('POSTGRES_DB', 'seat_tracker'),
+            'USER': env('POSTGRES_USER', 'seat_tracker'),
+            'PASSWORD': env('POSTGRES_PASSWORD', ''),
+            # Keep 0 under ASGI: persistent connections leak across async tasks.
+            'CONN_MAX_AGE': 0,
+        }
     }
-}
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': env('SQLITE_PATH') or BASE_DIR / 'db.sqlite3',
+            # File, not in-memory: browser tests run the server in another process.
+            'TEST': {'NAME': BASE_DIR / 'test_db.sqlite3'},
+        }
+    }
+
+# How long `manage.py wait_for_db` waits for the DB host to resolve and accept connections.
+DB_WAIT_TIMEOUT = int(env('DB_WAIT_TIMEOUT', '60'))
 
 
 # Password validation
@@ -132,6 +192,20 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'  # `collectstatic` target (docker image)
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    # Compressed (gzip/brotli) but not hashed: no manifest needed, so tests and
+    # dev don't have to run collectstatic first.
+    'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage'},
+}
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'handlers': {'console': {'class': 'logging.StreamHandler'}},
+    'root': {'handlers': ['console'], 'level': env('DJANGO_LOG_LEVEL', 'INFO')},
+}
 
 
 # Email

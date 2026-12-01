@@ -4,6 +4,7 @@ from urllib.parse import urlencode
 
 from django.db import transaction
 from django.db.models import Q
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -17,6 +18,11 @@ BOOKING_LENGTH = timedelta(minutes=10)
 EXTEND_PROMPT_AT = timedelta(minutes=2)
 # Session key remembering "No" to the extend prompt (per booking end time).
 EXTEND_DECLINED = "extend_declined_for"
+
+
+def healthz(request):
+    """Liveness for container healthchecks; deliberately skips the DB."""
+    return HttpResponse("ok", content_type="text/plain")
 
 
 def _clean_option(value):

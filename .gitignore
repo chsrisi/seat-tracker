@@ -17,3 +17,8 @@ shots/
 
 # Test database (browser tests need a file DB)
 test_db.sqlite3
+
+# Local config & docker secrets
+.env
+secrets/
+staticfiles/

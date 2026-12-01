@@ -1,0 +1,17 @@
+# Keep the build context small and free of secrets.
+.git
+.venv
+.env
+.env.*
+!.env.example
+secrets/
+*.sqlite3
+staticfiles/
+shots/
+docs/
+**/__pycache__
+*.py[oc]
+.python-version
+compose*.yaml
+Dockerfile
+.dockerignore
