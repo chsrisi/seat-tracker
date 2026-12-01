@@ -17,6 +17,13 @@ uv run python manage.py test core
   Production: see Docker below.
 - Edit the layout in `src/core/layout.py` (seed) or via `/admin/`.
 
+## Documentation
+
+Start with [docs/ONBOARDING.md](docs/ONBOARDING.md), the guide to the rest:
+[architecture](docs/ARCHITECTURE.md) · [API & websocket](docs/API.md) ·
+[operations](docs/OPERATIONS.md) · [testing](docs/TESTING.md) ·
+[system reference](docs/SYSTEM_REFERENCE.md).
+
 ### Browser tests (Playwright)
 
 ```sh

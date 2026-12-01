@@ -33,10 +33,14 @@ RUN useradd --system --uid ${APP_UID} --no-create-home --shell /usr/sbin/nologin
 
 WORKDIR /app
 COPY --from=build --chown=app:app /app /app
+# Writable spot for SQLite when run without POSTGRES_HOST (dev / single-box).
+# /app itself stays root-owned; mount a volume here to keep the data.
+RUN mkdir /app/data && chown app:app /app/data
 
 ENV PATH=/app/.venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1
+    PYTHONDONTWRITEBYTECODE=1 \
+    SQLITE_PATH=/app/data/db.sqlite3
 
 USER app
 EXPOSE 8000
