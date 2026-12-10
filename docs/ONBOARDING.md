@@ -76,10 +76,12 @@ Full glossary and every rule: [SYSTEM_REFERENCE.md](./SYSTEM_REFERENCE.md).
 ## Your first hour
 
 ```sh
-cp .env.example .env && echo DJANGO_DEBUG=true >> .env
+cp .env.example .env                   # dev settings, work unchanged
 uv run python manage.py migrate        # creates and seeds the 57-seat layout
 uv run python manage.py runserver      # http://localhost:8000
 ```
+
+(Or with Docker and PostgreSQL: `docker compose up --build`.)
 
 Open it in two browsers (or a normal and a private window), book a seat in one,
 and watch the other update. Then:
@@ -99,7 +101,7 @@ and watch the other update. Then:
 | What is pushed live, and when | `src/core/consumers.py`, `src/core/realtime.py`, `src/core/signals.py` |
 | Look and feel | `src/core/static/core/style.css`, `src/core/templates/core/` |
 | Configuration | `config/settings.py`; options in [OPERATIONS.md § Configuration](./OPERATIONS.md#configuration-reference) |
-| Deployment | `Dockerfile`, `compose.yaml`, `docker/` |
+| Running in Docker | `Dockerfile`, `compose.yaml` (dev), `compose.prod.yaml` (production), `docker/` |
 
 ## Known gaps
 

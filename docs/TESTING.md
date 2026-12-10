@@ -1,6 +1,6 @@
 # Testing
 
-45 tests in four modules, all under `src/core/`. They run with Django's test
+52 tests in four modules, all under `src/core/`. They run with Django's test
 runner. Setup for running locally: [OPERATIONS § 1](./OPERATIONS.md#1-local-development-no-docker).
 The behaviour they protect is specified in [SYSTEM_REFERENCE](./SYSTEM_REFERENCE.md).
 
@@ -15,8 +15,9 @@ uv run python manage.py test core.tests.BookingTests.test_book_seat   # one test
 SCREENSHOTS=shots uv run python manage.py test core.tests_browser    # + PNGs in shots/
 ```
 
-A `.env` with `DJANGO_DEBUG=true` (or a `DJANGO_SECRET_KEY`) is required,
-because settings refuse to load without a key.
+Needs the dev `.env` (`cp .env.example .env`): settings refuse to load without
+`DJANGO_DEBUG=true` or a secret key, and the browser tests need `localhost` in
+`DJANGO_ALLOWED_HOSTS`.
 
 ## How the suites are set up
 
@@ -126,6 +127,13 @@ Things worth knowing:
 | `test_unresolvable_host_times_out_with_hint` | An unresolvable host fails with "does not resolve" and a same-network hint. |
 | `test_scripts_are_executable` | `docker/entrypoint.sh` and `init-secrets.sh` keep their executable bit. |
 | `test_secrets_and_env_never_enter_the_image` | `.dockerignore` excludes `.env` and `secrets/`. |
+| `test_dev_env_template_serves_localhost` | `.env.example` gives debug, `localhost` allowed, SQLite. |
+| `test_prod_env_template_selects_the_prod_stack` | `.env.prod.example` selects both compose files, no debug, bundled db profile + host. |
+| `test_dev_stack_needs_no_secrets_or_tunnel` | `compose.yaml` has no secrets or cloudflared; `compose.prod.yaml` has the tunnel. |
+| `test_dev_ports_are_configurable_and_local_by_default` | Dev ports come from `WEB_BIND`/`WEB_PORT`/`DB_PORT`, on `127.0.0.1` by default. |
+| `test_dev_web_and_db_share_credentials` | `web` and `db` use the same `POSTGRES_*` variables and defaults. |
+| `test_prod_drops_dev_settings` | `compose.prod.yaml` drops the dev command, ports, mounts and environment. |
+| `test_prod_requires_a_database_host` | Production refuses to start without `POSTGRES_HOST`. |
 
 ### `tests_browser.py`: real Firefox (tag `browser`)
 

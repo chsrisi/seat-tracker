@@ -1,0 +1,82 @@
+# Production overrides, merged on top of compose.yaml:
+# app (daphne) + PostgreSQL + Cloudflare tunnel. Needs Compose v2.24.4+.
+#
+#   cp .env.prod.example .env && $EDITOR .env   # sets COMPOSE_FILE to both files
+#   ./docker/init-secrets.sh                    # creates secrets/*
+#   docker compose up -d --build                # from the repo root
+#
+# Nothing is published on the host: traffic arrives only through the tunnel.
+# In the Cloudflare dashboard, point the tunnel's public hostname at http://web:8000.
+
+name: seat-tracker
+
+services:
+  web:
+    image: seat-tracker:latest
+    restart: unless-stopped
+    command: !reset null # back to the image's CMD (daphne)
+    ports: !reset []
+    volumes: !reset []
+    # !override: drop the dev values (debug, dev password) instead of merging.
+    environment: !override
+      DJANGO_SECRET_KEY_FILE: /run/secrets/django_secret_key
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      POSTGRES_HOST: ${POSTGRES_HOST:?set POSTGRES_HOST in .env ("db" for the bundled database)}
+      DJANGO_BEHIND_PROXY: "true"
+    secrets:
+      - django_secret_key
+      - postgres_password
+    depends_on: !override
+      db:
+        condition: service_healthy
+        # The bundled db is optional (COMPOSE_PROFILES); with an external DB
+        # the app waits for it itself (manage.py wait_for_db).
+        required: false
+    networks:
+      - default
+      - db
+
+  db:
+    profiles: [bundled-db]
+    restart: unless-stopped
+    ports: !reset []
+    # !override: the image refuses POSTGRES_PASSWORD and _FILE together.
+    environment: !override
+      POSTGRES_DB: ${POSTGRES_DB:-seat_tracker}
+      POSTGRES_USER: ${POSTGRES_USER:-seat_tracker}
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - postgres_password
+    networks: !override
+      - db
+
+  tunnel:
+    image: cloudflare/cloudflared:2026.11.2
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN_FILE: /run/secrets/cloudflared_token
+    secrets:
+      - cloudflared_token
+    depends_on:
+      web:
+        condition: service_healthy
+    networks:
+      - default # reaches web only; no route to the database
+
+networks:
+  # The app <-> database network. By default compose creates it. To use a DB
+  # container from another stack instead, set DB_NETWORK to that stack's
+  # network and DB_NETWORK_EXTERNAL=true; the DB's container/service name then
+  # resolves from here (set POSTGRES_HOST to it). See .env.prod.example.
+  db:
+    name: ${DB_NETWORK:-seat-tracker_db}
+    external: ${DB_NETWORK_EXTERNAL:-false}
+
+secrets:
+  django_secret_key:
+    file: ./secrets/django_secret_key
+  postgres_password:
+    file: ./secrets/postgres_password
+  cloudflared_token:
+    file: ./secrets/cloudflared_token

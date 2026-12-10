@@ -1,5 +1,5 @@
 #!/bin/sh
-# Create the docker secret files compose.yaml expects, without overwriting
+# Create the docker secret files compose.prod.yaml expects, without overwriting
 # existing ones. Usage: ./docker/init-secrets.sh
 set -eu
 

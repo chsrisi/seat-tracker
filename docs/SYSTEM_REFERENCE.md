@@ -268,7 +268,10 @@ Message format: [API § WebSocket](./API.md#websocket-wsseats).
   can come from a file via `NAME_FILE`. Full list:
   [OPERATIONS § Configuration reference](./OPERATIONS.md#configuration-reference).
 - **Database:** PostgreSQL when `POSTGRES_HOST` is set, else SQLite.
-- **Production:** Docker Compose with `web` (Daphne, non-root, healthcheck),
+- **Development:** on the host with SQLite, or `compose.yaml`: `web` (`runserver`,
+  reloads on edits) and `db` (PostgreSQL 18), on localhost with configurable
+  ports. Details: [OPERATIONS § 2](./OPERATIONS.md#2-development-with-docker-compose).
+- **Production:** Docker Compose (`compose.yaml` + `compose.prod.yaml`) with `web` (Daphne, non-root, healthcheck),
   `db` (PostgreSQL 18, optional), and `tunnel` (cloudflared). No host ports.
   Secrets are Docker file secrets. Startup waits for the DB (DNS + connect),
   then migrates. Details: [OPERATIONS § 3](./OPERATIONS.md#3-production-with-docker-compose).
@@ -322,9 +325,9 @@ Message format: [API § WebSocket](./API.md#websocket-wsseats).
 | Realtime | Django Channels 4.3, in-memory channel layer |
 | Server | Daphne 4.2 (ASGI; also powers `runserver`) |
 | Static files | WhiteNoise 6 (compressed) |
-| Database | PostgreSQL 18 via psycopg 3 (prod), SQLite (dev/tests) |
+| Database | PostgreSQL 18 via psycopg 3 (prod, dev Compose), SQLite (dev on the host, tests) |
 | Config | python-dotenv + environment variables + `*_FILE` secrets |
 | Frontend | Server-rendered HTML, one CSS file, small inline vanilla JS |
 | Packaging | uv (`pyproject.toml`, `uv.lock`) |
-| Containers | Docker / Podman, Compose v2, cloudflared 2026.11.2 |
+| Containers | Docker / Podman, Compose v2.24.4+, cloudflared 2026.11.2 |
 | Tests | Django test runner, Channels `WebsocketCommunicator`, Playwright (Firefox) |
