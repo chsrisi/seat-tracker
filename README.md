@@ -1,21 +1,26 @@
 # Seat Tracker
 
-Floor-plan view of available seats, filterable by table type (4 seats, 5 seats, big table).
+An interactive floor-plan web application for monitoring seat availability in real time, complete with filtering by table capacity (`4 seats`, `5 seats`, and `big table`).
+
+## Quick Start (Local Development)
+
+Run the following commands to configure the environment, initialize the database, and start the development server:
 
 ```sh
-cp .env.example .env && echo DJANGO_DEBUG=true >> .env   # local dev config
-uv run python manage.py migrate     # creates tables + seeds the default layout
-uv run python manage.py runserver   # http://localhost:8000
-uv run python manage.py test core
+cp .env.example .env && echo DJANGO_DEBUG=true >> .env   # Set up local environment variables
+uv run python manage.py migrate     # Apply database migrations and load the default seat layout
+uv run python manage.py runserver   # Launch the app at http://localhost:8000
+uv run python manage.py test core   # Run the core test suite
 ```
 
-- Tap a seat to book it for 10 minutes (one booking per browser session; booking another seat moves it; tap your seat again to cancel). With 2 minutes left you're asked to extend by another 10.  When it runs out you get a "session ended" notice. Staff mark walk-ins via `is_occupied` in `/admin/`.
-- `?seats=4|5|big` filters the plan; the header count follows the filter.
-- Seats update live over a websocket (`/ws/seats/`, Django Channels). `runserver`
-  serves it via Daphne. In-memory channel layer = one process only; for several
-  workers set `CHANNEL_LAYERS` to `channels_redis` (see `config/settings.py`).
-  Production: see Docker below.
-- Edit the layout in `src/core/layout.py` (seed) or via `/admin/`.
+## Key Features & Behavior
+
+* **Session-Based Seat Reservation:** Click any available seat to reserve it for 10 minutes (limited to one active seat per browser session). Selecting a different seat transfers the reservation, while clicking the currently reserved seat cancels it.
+* **Expiration & Extension Alerts:** Users receive a prompt to extend their session by an additional 10 minutes when 2 minutes remain, followed by a `"session ended"` notification upon expiration.
+* **Staff Walk-In Management:** Walk-in guests can be manually marked as occupied by staff via the `is_occupied` field in `/admin/`.
+* **Dynamic Table Filtering:** Append `?seats=4|5|big` to the URL to filter the floor plan by table type; the available seat counter in the header updates automatically to match the active filter.
+* **Real-Time WebSocket Updates:** Seat statuses sync live across clients via WebSockets (`/ws/seats/`) powered by Django Channels and served locally through Daphne. Note that the default in-memory channel layer supports a single process—configure `CHANNEL_LAYERS` to use `channels_redis` in `config/settings.py` when scaling across multiple workers (refer to the Docker configuration for production deployments).
+* **Customizable Layout:** Modify the initial floor plan seed in `src/core/layout.py` or adjust seat configurations directly through `/admin/`.
 
 ## Documentation
 
