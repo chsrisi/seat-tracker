@@ -119,8 +119,28 @@ body {
 .options a.clear { color: #777; font-weight: 500; }
 
 /* ---- Floor plan ---- */
-.floor { margin-top: 20px; transition: transform .2s; transform-origin: top center; }
-.zoomed .floor { transform: scale(1.35); }
+.floor { margin-top: 20px; }
+
+#screen.zoomed {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 56px;
+}
+.zoomed .floor {
+  flex: 1;
+  min-height: 0;
+  margin: 0 -16px;
+  padding: 20px 16px;
+  overflow: auto;
+  cursor: grab;
+  touch-action: pan-x pan-y;
+}
+.floor { touch-action: pan-x pan-y; }
+.zoomed .floor > * { zoom: var(--zoom, 1.6); width: 358px; }
+.zoomed .divider { margin-inline: 0; }
 
 .room {
   display: grid;
@@ -193,6 +213,7 @@ body {
 .seat.horizontal::after { top: auto; bottom: -6px; }
 
 .seat.dim { --c: var(--dim); box-shadow: none; }
+.seat.dim:not(.mine) { pointer-events: none; cursor: default; }
 .seat.taken { --c: transparent; outline: 2px dashed var(--dim); outline-offset: -2px; box-shadow: none; }
 .seat.taken::before, .seat.taken::after { background: var(--dim); }
 .seat.mine { --c: var(--red); display: grid; place-items: center; }
@@ -234,6 +255,7 @@ body {
   color: var(--blue);
   cursor: pointer;
 }
+.zoom[aria-pressed="true"] .plus-line { display: none; }
 .tabbar {
   position: absolute;
   left: 0;

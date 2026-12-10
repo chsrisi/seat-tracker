@@ -189,7 +189,12 @@
     const sheetOpen = !!document.querySelector(".sheet");
     const labels = {free: "free", taken: "taken", mine: "your seat"};
 
+    let leaving = false;
+    document.addEventListener("submit", () => leaving = true);
+    window.addEventListener("pageshow", () => leaving = false);
+
     function apply(states) {
+      if (leaving) return;
       for (const [id, state] of Object.entries(states)) {
         const el = seats.get(id);
         if (!el || el.dataset.state === state) continue;
@@ -227,5 +232,54 @@
   {# Refresh when the extend prompt is due or the booking runs out. #}
   <script>setTimeout(() => location.assign("{% querystring seat=None booked=None canceled=None extended=None %}"), {{ reload_in_ms }});</script>
 {% endif %}
+<script>
+  (() => {
+    const screen = document.getElementById("screen");
+    const floor = document.getElementById("floor");
+    const btn = document.querySelector("button.zoom");
+    let startDistance = 0, startZoom = 1, zoom = 1;
+
+    const distance = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+
+    floor.addEventListener("touchstart", e => {
+      if (e.touches.length !== 2) return;
+      startDistance = distance(e.touches);
+      startZoom = screen.classList.contains("zoomed")
+        ? parseFloat(floor.style.getPropertyValue("--zoom")) || 1.6
+        : 1;
+      zoom = startZoom;
+    }, { passive: true });
+
+    floor.addEventListener("touchmove", e => {
+      if (e.touches.length !== 2 || !startDistance) return;
+      e.preventDefault();
+      const old = zoom;
+      zoom = Math.min(2.5, Math.max(1, startZoom * distance(e.touches) / startDistance));
+
+      floor.style.setProperty("--zoom", zoom);
+      screen.classList.add("zoomed");
+      btn.setAttribute("aria-pressed", "true");
+
+      // keep the spot between your fingers in place
+      const box = floor.getBoundingClientRect();
+      const x = (e.touches[0].clientX + e.touches[1].clientX) / 2 - box.left;
+      const y = (e.touches[0].clientY + e.touches[1].clientY) / 2 - box.top;
+      floor.scrollLeft = (floor.scrollLeft + x - 16) * zoom / old - x + 16;
+      floor.scrollTop = (floor.scrollTop + y - 20) * zoom / old - y + 20;
+    }, { passive: false });
+
+    floor.addEventListener("touchend", e => {
+      if (e.touches.length >= 2 || !startDistance) return;
+      startDistance = 0;
+      if (zoom <= 1.05) {
+        screen.classList.remove("zoomed");
+        btn.setAttribute("aria-pressed", "false");
+      }
+    });
+
+    // the magnifying glass always goes back to the default 1.6
+    btn.addEventListener("click", () => floor.style.removeProperty("--zoom"));
+  })();
+</script>
 </body>
 </html>
