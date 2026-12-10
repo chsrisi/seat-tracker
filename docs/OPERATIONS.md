@@ -7,13 +7,20 @@ Running the test suites: [TESTING](./TESTING.md).
 | Mode | Database | Server | Section |
 |------|----------|--------|---------|
 | Dev, local | SQLite | `runserver` (Daphne) | [1](#1-local-development-no-docker) |
-| Dev, Docker | SQLite in the container | Daphne | [2](#2-development-in-docker-single-container) |
+| Dev, Docker Compose | PostgreSQL 18 | `runserver` (Daphne) | [2](#2-development-with-docker-compose) |
 | Prod, Docker Compose | PostgreSQL 18 (bundled or separate) | Daphne + Cloudflare tunnel | [3](#3-production-with-docker-compose) |
 | Prod, local (no Docker) | PostgreSQL | Daphne behind your proxy | [4](#4-production-without-docker) |
 
+| File | Purpose |
+|------|---------|
+| `.env.example` | Dev template; copy to `.env`. |
+| `.env.prod.example` | Production template; copy to `.env` on the server. |
+| `compose.yaml` | Dev stack, complete on its own. |
+| `compose.prod.yaml` | Production overrides, merged on top of `compose.yaml`. |
+
 **Requirements:** Python 3.14 and [uv](https://docs.astral.sh/uv/) for local
-modes. Docker with Compose v2.20+ (or Podman, see [§ Podman](#podman)) for
-container modes.
+modes. Docker with Compose v2.24.4+ (or Podman, see [§ Podman](#podman)) for
+container modes; older versions don't know the `!reset`/`!override` tags.
 
 ---
 
@@ -21,45 +28,68 @@ container modes.
 
 ```sh
 cp .env.example .env
-echo DJANGO_DEBUG=true >> .env          # or edit DJANGO_DEBUG=true in place
 uv sync                                 # installs deps incl. dev (Playwright)
 uv run python manage.py migrate         # creates db.sqlite3 and seeds 57 seats
 uv run python manage.py createsuperuser # optional, for /admin/
 uv run python manage.py runserver       # http://localhost:8000 (HTTP + websockets)
 ```
 
-- With `DJANGO_DEBUG=true`, a development secret key is used and
-  `ALLOWED_HOSTS` defaults to `localhost,127.0.0.1`. If you copied
-  `.env.example`, also remove or adjust `DJANGO_ALLOWED_HOSTS=seats.example.com`,
-  otherwise localhost gets `400 Bad Request`.
+- `.env.example` sets `DJANGO_DEBUG=true` (which also provides a development
+  secret key) and allows `localhost` and `127.0.0.1`.
+- Another port: `runserver 8080`.
 - Leave `POSTGRES_HOST` unset to use SQLite (`db.sqlite3`, or `SQLITE_PATH`).
 - Testing on a phone on your LAN: `runserver 0.0.0.0:8000` and add your
   machine's IP to `DJANGO_ALLOWED_HOSTS`.
 - Reset the data: delete `db.sqlite3` and run `migrate` again.
 
-## 2. Development in Docker (single container)
+## 2. Development with Docker Compose
 
-Runs the production image with SQLite, without Compose:
+```sh
+docker compose up --build               # http://localhost:8000
+docker compose exec web python manage.py createsuperuser   # optional, for /admin/
+```
+
+- Runs `web` and `db` (PostgreSQL 18) as project `seat-tracker-dev`. No `.env`,
+  secrets or tunnel needed.
+- `src/` and `config/` are mounted read-only into the container and `runserver`
+  reloads on edits. Rebuild (`--build`) after changing dependencies or `docker/`.
+- **Ports:** set in `.env` (or inline: `WEB_PORT=8080 docker compose up`):
+
+  | Variable | Default | |
+  |----------|---------|-|
+  | `WEB_PORT` | `8000` | Host port of the app. |
+  | `WEB_BIND` | `127.0.0.1` | Host address of the app. `0.0.0.0` to test from a phone; also add your machine's IP to `DJANGO_ALLOWED_HOSTS`. |
+  | `DB_PORT` | `5432` | Host port of the database, always on `127.0.0.1`. Change it if you already run a PostgreSQL. |
+
+  Inside the containers the ports stay 8000 and 5432.
+- **Database settings:** `web` and `db` both read `POSTGRES_DB`, `POSTGRES_USER`
+  and `POSTGRES_PASSWORD` from `.env` (defaults `seat_tracker`, `seat_tracker`,
+  `dev`). PostgreSQL only applies them when the volume is first created.
+- **Reset the data:** `docker compose down -v` (deletes the dev database volume).
+- **Personal tweaks** can go in `compose.override.yaml`, which Compose merges into
+  the dev stack automatically (not into production). It can't adjust `tunnel`,
+  which doesn't exist in dev.
+
+To try the image itself without Compose (Daphne, SQLite in a volume):
 
 ```sh
 docker build -t seat-tracker .
-docker run --rm -p 8000:8000 \
-  -e DJANGO_DEBUG=true -e DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1 \
-  -v seat-tracker-data:/app/data \
-  seat-tracker
+docker run --rm -p 127.0.0.1:8000:8000 -e DJANGO_DEBUG=true \
+  -v seat-tracker-data:/app/data seat-tracker
 ```
-
-- SQLite lives at `/app/data/db.sqlite3` (`SQLITE_PATH` is preset in the image);
-  the volume keeps it between runs.
-- The entrypoint migrates on start, so the seats are seeded automatically.
-- `DJANGO_DEBUG=true` avoids needing a secret key and HTTPS-only cookies.
-  Don't expose this publicly.
 
 ## 3. Production with Docker Compose
 
-`compose.yaml` runs three services: `web` (the app), `db` (PostgreSQL 18) and
-`tunnel` (cloudflared). No ports are published; traffic arrives only through
-the Cloudflare tunnel.
+`compose.prod.yaml`, merged on top of `compose.yaml`, runs three services: `web`
+(the app), `db` (PostgreSQL 18) and `tunnel` (cloudflared). No ports are
+published; traffic arrives only through the Cloudflare tunnel.
+
+> **Run `docker compose` from the repo root.** The production `.env` sets
+> `COMPOSE_FILE=compose.yaml:compose.prod.yaml`, which is what makes plain
+> `docker compose …` use the production stack. From a subdirectory Compose finds
+> `compose.yaml` but not that `.env`, and acts on the dev stack
+> (`seat-tracker-dev`) instead. `docker compose config | head -1` shows which
+> one you're on: production is `name: seat-tracker`.
 
 ### 3.1 First deployment
 
@@ -70,7 +100,7 @@ the Cloudflare tunnel.
    settings.
 3. **Configure:**
    ```sh
-   cp .env.example .env
+   cp .env.prod.example .env
    $EDITOR .env    # DJANGO_ALLOWED_HOSTS=seats.example.com
                    # DJANGO_CSRF_TRUSTED_ORIGINS=https://seats.example.com
    ```
@@ -114,17 +144,36 @@ chcon -R -t container_file_t secrets   # SELinux hosts only
 ### 3.3 Using a separate database container
 
 If PostgreSQL already runs in another container or stack, don't start the
-bundled one. Join that container's Docker network instead, so its name resolves:
+bundled one; join that container's Docker network instead, so its name resolves.
+
+**If the bundled database has ever run, remove its container first**, before
+editing `.env` (the volume and its data are kept):
+
+```sh
+docker compose --profile bundled-db down
+```
+
+A plain `docker compose down` skips `db` once its profile is off, so it would
+keep running. Then change **all** of these:
 
 ```ini
 # .env
-COMPOSE_PROFILES=                 # empty: bundled "db" service is not started
-DB_NETWORK=otherstack_default     # see `docker network ls`
+# Empty: the bundled "db" service is not started.
+COMPOSE_PROFILES=
+# That container's name/alias on DB_NETWORK.
+POSTGRES_HOST=postgres
+# See `docker network ls`.
+DB_NETWORK=otherstack_default
 DB_NETWORK_EXTERNAL=true
-POSTGRES_HOST=postgres            # that container's name/alias on DB_NETWORK
 POSTGRES_DB=seat_tracker
 POSTGRES_USER=seat_tracker
 ```
+
+`COMPOSE_PROFILES` and `POSTGRES_HOST` must change together. With the profile off
+but `POSTGRES_HOST=db`, the app silently uses a leftover bundled database, or
+restarts in a loop on `DB host 'db' does not resolve` if there is none. And only
+set `DB_NETWORK_EXTERNAL=true` with the profile off, or the bundled database joins
+the other stack's network too.
 
 Put that server's password in `secrets/postgres_password`, and make sure the
 database and user exist. At startup, `wait_for_db` first waits for
@@ -133,9 +182,11 @@ which one it's stuck on. It gives up after `DB_WAIT_TIMEOUT` seconds (default
 60) and the container restarts.
 
 A database on the host or another machine: set `POSTGRES_HOST` to its address
-and leave `DB_NETWORK*` unset (the stack creates its own `db` network).
+with `COMPOSE_PROFILES=`, and leave `DB_NETWORK*` unset (the stack creates its own `db` network).
 
 ### 3.4 Day-2 tasks
+
+From the repo root:
 
 | Task | Command |
 |------|---------|
@@ -158,7 +209,7 @@ plenty for a single venue. To run more processes or replicas, add Redis and set
 
 ### Podman
 
-Works through Podman's Docker-compatible socket:
+Works through Podman's Docker-compatible socket (dev or production):
 
 ```sh
 systemctl --user start podman.socket
@@ -176,6 +227,7 @@ uv sync --no-dev
 export DJANGO_SECRET_KEY=… DJANGO_ALLOWED_HOSTS=seats.example.com \
        DJANGO_CSRF_TRUSTED_ORIGINS=https://seats.example.com DJANGO_BEHIND_PROXY=true \
        POSTGRES_HOST=localhost POSTGRES_PASSWORD=…       # or put these in .env
+                                                         # (not .env.prod.example: that one is for Compose)
 uv run python manage.py collectstatic --noinput
 uv run python manage.py migrate
 uv run daphne --bind 127.0.0.1 --port 8000 --proxy-headers config.asgi:application
@@ -211,11 +263,11 @@ Booleans accept `1/true/yes/on` (case-insensitive); lists are comma-separated.
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `POSTGRES_HOST` | unset → SQLite (Compose: `db`) | Set → PostgreSQL at this host. |
-| `POSTGRES_PORT` | `5432` | |
+| `POSTGRES_HOST` | unset → SQLite | Set → PostgreSQL at this host. Dev Compose always uses `db`; production Compose requires it in `.env` (`db` = bundled). |
+| `POSTGRES_PORT` | `5432` | Port the app connects to. Dev Compose always uses `5432`; for the published port see `DB_PORT`. |
 | `POSTGRES_DB` | `seat_tracker` | Also used by the bundled `db` container. |
 | `POSTGRES_USER` | `seat_tracker` | Also used by the bundled `db` container. |
-| `POSTGRES_PASSWORD` | empty | Use `POSTGRES_PASSWORD_FILE` (Compose does). |
+| `POSTGRES_PASSWORD` | empty (dev Compose: `dev`) | In production use `POSTGRES_PASSWORD_FILE` (Compose does). |
 | `SQLITE_PATH` | `./db.sqlite3` (image: `/app/data/db.sqlite3`) | SQLite file when `POSTGRES_HOST` is unset. |
 | `DB_WAIT_TIMEOUT` | `60` | Seconds `wait_for_db` waits for DNS + connection at startup. |
 
@@ -224,13 +276,19 @@ Booleans accept `1/true/yes/on` (case-insensitive); lists are comma-separated.
 | Variable | Default | Where | Description |
 |----------|---------|-------|-------------|
 | `SKIP_MIGRATE` | `0` | entrypoint | `1` = don't run `migrate` on start. |
-| `COMPOSE_PROFILES` | `bundled-db` (in `.env.example`) | Compose | Include the `db` service. Empty = external DB. |
-| `DB_NETWORK` | `seat-tracker_db` | Compose | Name of the app↔DB network. |
-| `DB_NETWORK_EXTERNAL` | `false` | Compose | `true` = join an existing network (separate DB container). |
+| `WEB_PORT` | `8000` | dev Compose | Host port of the app. |
+| `WEB_BIND` | `127.0.0.1` | dev Compose | Host address the app's port is published on. |
+| `DB_PORT` | `5432` | dev Compose | Host port of the database, on `127.0.0.1`. |
+| `COMPOSE_FILE` | unset (`.env.prod.example`: `compose.yaml:compose.prod.yaml`) | Compose | Which files make up the stack. Unset = dev. |
+| `COMPOSE_PROFILES` | unset (`.env.prod.example`: `bundled-db`) | prod Compose | `bundled-db` = include the `db` service. Empty = external DB; change `POSTGRES_HOST` with it. |
+| `DB_NETWORK` | `seat-tracker_db` | prod Compose | Name of the app↔DB network. |
+| `DB_NETWORK_EXTERNAL` | `false` | prod Compose | `true` = join an existing network (separate DB container). Only with `COMPOSE_PROFILES=`. |
 
 Compose always sets these for `web`, overriding `.env`:
-`DJANGO_SECRET_KEY_FILE`, `POSTGRES_PASSWORD_FILE`, `DJANGO_BEHIND_PROXY=true`,
-and `POSTGRES_HOST=${POSTGRES_HOST:-db}`.
+
+- **Dev:** `DJANGO_DEBUG=true`, `POSTGRES_HOST=db`, `POSTGRES_PORT=5432`.
+- **Production:** `DJANGO_SECRET_KEY_FILE`, `POSTGRES_PASSWORD_FILE`,
+  `DJANGO_BEHIND_PROXY=true`.
 
 ### Tests only
 
@@ -247,7 +305,15 @@ and `POSTGRES_HOST=${POSTGRES_HOST:-db}`.
 |---------|-------------|
 | `ImproperlyConfigured: Set DJANGO_SECRET_KEY…` | No key and not debug. Add `DJANGO_DEBUG=true` to `.env` (dev) or provide the secret. |
 | `DJANGO_SECRET_KEY_FILE=…: Permission denied` | Secret file not readable by the container: `chmod 644 secrets/*`, and on SELinux `chcon -R -t container_file_t secrets`. |
-| `400 Bad Request` | Host not in `DJANGO_ALLOWED_HOSTS`. |
+| `400 Bad Request` | Host not in `DJANGO_ALLOWED_HOSTS`. On localhost: `.env` was probably copied from `.env.prod.example`; use `.env.example`. |
+| Browser tests fail on `.banner` or `body[data-live=on]` | Same cause: `localhost` is not in `DJANGO_ALLOWED_HOSTS`. |
+| `port is already allocated` / `address already in use` | Something else uses 8000 or 5432: set `WEB_PORT` or `DB_PORT` in `.env`. |
+| `service "tunnel" has neither an image nor a build context` | A `compose.override.yaml` mentions `tunnel`, which isn't in the dev stack. Remove that part. |
+| Commands on the server act on `seat-tracker-dev` | Not in the repo root, or `.env` lacks `COMPOSE_FILE` ([§ 3](#3-production-with-docker-compose)). |
+| `required variable POSTGRES_HOST is missing a value` | Set it in the production `.env`: `db` for the bundled database. |
+| `bind source path does not exist: …/secrets/…` | Production without secrets: run `./docker/init-secrets.sh`. |
+| `password authentication failed` after changing `POSTGRES_*` | PostgreSQL keeps the values its volume was created with. Dev: `docker compose down -v` (deletes the data). |
+| App uses the old bundled database after switching | Leftover `db` container and `POSTGRES_HOST=db` ([§ 3.3](#33-using-a-separate-database-container)). |
 | `403 CSRF verification failed` when booking | Add `https://<your host>` to `DJANGO_CSRF_TRUSTED_ORIGINS`. Over plain HTTP in prod-mode, set `DJANGO_SECURE_COOKIES=false`. |
 | Seats don't update live; `body[data-live]` is `off` | Websocket blocked: proxy not forwarding upgrades, or origin not in `ALLOWED_HOSTS`. Check the browser console and `docker compose logs web`. |
 | `Waiting for DB host 'x' to resolve` | Separate DB not on a shared network: set `DB_NETWORK`/`DB_NETWORK_EXTERNAL`, or fix `POSTGRES_HOST`. |

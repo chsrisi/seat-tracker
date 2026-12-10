@@ -20,10 +20,11 @@ wire formats see [API](./API.md).
 ```
 
 - **Daphne** serves both HTTP and websockets from one process (`config/asgi.py`).
-- **cloudflared** opens an outbound tunnel to Cloudflare. No host ports are
+- **cloudflared** (production only) opens an outbound tunnel to Cloudflare. No host ports are
   published, and the tunnel container cannot reach the database (separate networks).
 - **Local development** runs the same ASGI app via `manage.py runserver`
-  (Daphne is first in `INSTALLED_APPS`) with SQLite instead of PostgreSQL.
+  (Daphne is first in `INSTALLED_APPS`): on the host with SQLite, or through
+  `compose.yaml` with PostgreSQL.
 
 ## 2. Request handling
 
@@ -156,12 +157,26 @@ Database: PostgreSQL if `POSTGRES_HOST` is set, else SQLite. All options:
 - **Entrypoint** (`docker/entrypoint.sh`): `wait_for_db` (DNS + connect, with
   timeout) → `migrate` (unless `SKIP_MIGRATE=1`) → `exec` CMD (Daphne with
   `--proxy-headers`).
-- **Compose** (`compose.yaml`):
+- **Compose** is split in two. `compose.yaml` is the dev stack, usable without any
+  setup; `compose.prod.yaml` holds production overrides merged on top of it. On
+  the server `COMPOSE_FILE` in `.env` selects both. The project names differ
+  (`seat-tracker-dev`, `seat-tracker`), so starting the wrong stack can't touch
+  the other's containers or data.
+
+Development (`compose.yaml`):
+
+| Service | Image | Published on | Notes |
+|---------|-------|--------------|-------|
+| `web` | built here | `WEB_BIND:WEB_PORT` (`127.0.0.1:8000`) | `runserver`; `src/` and `config/` mounted read-only. Healthcheck repeated here (Podman drops image healthchecks). |
+| `db` | `postgres:18-alpine` | `127.0.0.1:DB_PORT` (`5432`) | Same `POSTGRES_*` variables as `web`. Volume `pgdata`. `pg_isready` healthcheck. |
+
+Production (with `compose.prod.yaml`), which drops the dev ports, mounts, command
+and environment:
 
 | Service | Image | Networks | Notes |
 |---------|-------|----------|-------|
-| `web` | built here | `default`, `db` | No published ports. Healthcheck repeated here (Podman drops image healthchecks). |
-| `db` | `postgres:18-alpine` | `db` | Profile `bundled-db`. Volume `pgdata`. `pg_isready` healthcheck. |
+| `web` | built here | `default`, `db` | Daphne. No published ports. File secrets. |
+| `db` | `postgres:18-alpine` | `db` | Profile `bundled-db`. No published ports. |
 | `tunnel` | `cloudflare/cloudflared:2026.11.2` | `default` | Token via `TUNNEL_TOKEN_FILE`. Starts after `web` is healthy. |
 
 - **Separate DB container:** the `db` network's name and `external` flag come from
@@ -178,10 +193,12 @@ seat-tracker/
 ├── pyproject.toml              deps (uv); dev group: playwright
 ├── uv.lock                     locked versions
 ├── manage.py
-├── .env.example                every option, documented; copy to .env
+├── .env.example                dev settings; copy to .env
+├── .env.prod.example           production settings; copy to .env on the server
 ├── .gitignore / .dockerignore  .env, secrets/, DBs, staticfiles/ stay out
 ├── Dockerfile                  two-stage image, non-root, healthcheck
-├── compose.yaml                prod stack: web + db + tunnel, file secrets
+├── compose.yaml                dev stack: web (runserver) + db
+├── compose.prod.yaml           prod overrides: daphne, tunnel, file secrets
 ├── docker/
 │   ├── entrypoint.sh           wait_for_db → migrate → exec CMD
 │   ├── healthcheck.py          GET /healthz with an allowed Host header
@@ -218,7 +235,7 @@ seat-tracker/
     │   └── assets/             mascot PNGs (placeholders, see SYSTEM_REFERENCE)
     ├── tests.py                views and booking rules
     ├── tests_ws.py             websocket consumer
-    ├── tests_config.py         settings helpers, wait_for_db, docker files
+    ├── tests_config.py         settings helpers, wait_for_db, docker/compose files
     └── tests_browser.py        Playwright: phone layout + two-browser live updates
 ```
 
